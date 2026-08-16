@@ -1,60 +1,74 @@
-import { select, text, confirm, isCancel } from '@clack/promts';
+import { select, text, confirm, isCancel } from '@clack/prompts';
 import chalk from 'chalk';
 import boxen from 'boxen';
 import validator from 'validator';
 import { ObjectId } from 'mongodb';
 
-// Configuracion centralizada de base de datos y utilizades visyales 
 import Database from '../config/db.js';
 import { UI } from '../utils/ui.js';
 
 export class FreelanceMenu {
-    //Accesores de base de datos (MongoDB Collections)
+    get db() {
+        return Database.getDb();
+    }
 
-    get db() { return Database.getDb(); }
-    get clientsCollection() {return this.db.collection('clients'); }
-    get proposalsCollection() { return this.db.collection('proposals'); }
-    get projectsCollection() { return this.db.collection('projects'); }
-    get contractsCollection() { return this.db.collection('contracts'); }
-    get deliverblesCollection() { return this.db.collection('deliverables'); }
-    get financesCollection() { return this.db.collection('finances') }
+    get clientsCollection() {
+        return this.db.collection('clients');
+    }
 
-    // Genera etiquetas (Badges) estilizandos utilizando UI.symbols y colores chalk.
+    get proposalsCollection() {
+        return this.db.collection('proposals');
+    }
 
-    getBadge(category, status) {
+    get projectsCollection() {
+        return this.db.collection('projects');
+    }
+
+    get contractsCollection() {
+        return this.db.collection('contracts');
+    }
+
+    get deliverablesCollection() {
+        return this.db.collection('deliverables');
+    }
+
+    get financesCollection() {
+        return this.db.collection('finances');
+    }
+
+    getBadge(category, status = '') {
         const st = status || '';
+
         switch (category) {
             case 'proposals':
                 if (st === 'pendiente') return chalk.yellow(`${UI.symbols.warning} [ PENDIENTE ]`);
                 if (st === 'aceptada') return chalk.green(`${UI.symbols.success} [ ACEPTADA ]`);
                 if (st === 'rechazada') return chalk.red(`${UI.symbols.error} [ RECHAZADA ]`);
-                return chalk.gray(`[ S${st} ]`);
+                return chalk.gray(`[ ${st || 'N/A'} ]`);
 
             case 'projects':
                 if (st === 'activo') return chalk.green(`${UI.symbols.info} [ ACTIVO ]`);
                 if (st === 'pausado') return chalk.yellow(`${UI.symbols.warning} [ PAUSADO ]`);
                 if (st === 'finalizado') return chalk.blue(`${UI.symbols.success} [ FINALIZADO ]`);
                 if (st === 'cancelado') return chalk.red(`${UI.symbols.error} [ CANCELADO ]`);
-                return chalk.gray(`[ ${st} ]`);
+                return chalk.gray(`[ ${st || 'N/A'} ]`);
 
             case 'deliverables':
                 if (st === 'pendiente') return chalk.white(`${UI.symbols.warning} [ PENDIENTE ]`);
                 if (st === 'entregado') return chalk.yellow(`${UI.symbols.info} [ ENTREGADO ]`);
                 if (st === 'aprobado') return chalk.green(`${UI.symbols.success} [ APROBADO ]`);
                 if (st === 'rechazado') return chalk.red(`${UI.symbols.error} [ RECHAZADO ]`);
-                return chalk.gray(`[ ${st} ]`);
+                return chalk.gray(`[ ${st || 'N/A'} ]`);
 
             case 'finances':
                 if (st === 'ingreso') return chalk.green(`${UI.symbols.success} [ INGRESO (+) ]`);
                 if (st === 'egreso') return chalk.red(`${UI.symbols.error} [ EGRESO (-) ]`);
-                return chalk.gray(`[ ${st} `);
+                return chalk.gray(`[ ${st || 'N/A'} ]`);
 
             default:
                 return chalk.gray(`[ ${st || 'N/A'} ]`);
         }
     }
-
-    // Renderiza una barra de progreso grafica ASCII dentro de las celdas de tabla.
 
     renderInlineProgressBar(percentage = 0, length = 10) {
         const validPercent = Math.min(100, Math.max(0, Number(percentage) || 0));
@@ -66,12 +80,9 @@ export class FreelanceMenu {
 
         return `[${filledBar}${emptyBar}] ${chalk.bold(validPercent)}%`;
     }
-}
-
-    // Imprime cajas estilizadas con boxen cuando una coleccion no contiene registros.
 
     renderEmptyStateBox(entityName, actionTip) {
-        const message = `${UI.symbols.warning} ${chalk.yellow('No existen ' + entityName + ' registrados actualmente.')}\n${chalk.gray(actionTip)}`;
+        const message = `${UI.symbols.warning} ${chalk.yellow(`No existen ${entityName} registrados actualmente.`)}\n${chalk.gray(actionTip)}`;
         console.log(
             boxen(message, {
                 padding: 1,
@@ -83,8 +94,6 @@ export class FreelanceMenu {
         );
     }
 
-    // Carga dinamica de docummentos y menu interactivo de seleccion (Select) para Clientes.
-
     async selectClientInteractive() {
         const clients = await this.clientsCollection.find().toArray();
         if (!clients.length) {
@@ -92,9 +101,9 @@ export class FreelanceMenu {
             return null;
         }
 
-        const choices = clients.map(c => ({
-            value: c._id.toString(),
-            lable: `${c.name || 'Sin nombre'} (${c.email || 'Sin email'})`
+        const choices = clients.map(client => ({
+            value: client._id.toString(),
+            label: `${client.name || 'Sin nombre'} (${client.email || 'Sin email'})`
         }));
 
         const selectedId = await select({
@@ -105,234 +114,273 @@ export class FreelanceMenu {
         return isCancel(selectedId) ? null : selectedId;
     }
 
-    // Carga dinamica y menu interactivo de seleccion para proyectos.
-
-    async selectProyectInteractive() {
+    async selectProjectInteractive() {
         const projects = await this.projectsCollection.find().toArray();
         if (!projects.length) {
-            this.renderEmptyStateBox('proyectos', 'Crea un proyecto primero desde la opcion correspondiente.');
+            this.renderEmptyStateBox('proyectos', 'Crea un proyecto primero desde la opción correspondiente.');
             return null;
         }
 
-        const choices = projects.map(p => ({
-            value: p._id.toString(),
-            label: `${p.name} - ${this.getBadge('projects', p.status)}`
+        const choices = projects.map(project => ({
+            value: project._id.toString(),
+            label: `${project.name || 'Sin nombre'} - ${this.getBadge('projects', project.status)}`
         }));
 
         const selectedId = await select({
-            message: 'Selecccione un Proyecto de la lista:',
+            message: 'Seleccione un proyecto de la lista:',
             options: choices
         });
 
         return isCancel(selectedId) ? null : selectedId;
     }
 
-    // Carga dinamica y menu interactivo de seleccion (Select) para Entregables.
+    async selectProyectInteractive() {
+        return this.selectProjectInteractive();
+    }
 
     async selectDeliverableInteractive() {
         const deliverables = await this.deliverablesCollection.find().toArray();
-        if (!deliverables.Length) {
+        if (!deliverables.length) {
             this.renderEmptyStateBox('entregables', 'No hay entregables disponibles para seleccionar.');
             return null;
         }
 
-        const choices = deliverables.map(d => ({
-            value: d._id.toString(),
-            label: `${d.title || d.name} - Estado: ${d.status}`
+        const choices = deliverables.map(deliverable => ({
+            value: deliverable._id.toString(),
+            label: `${deliverable.title || deliverable.name || 'Sin título'} - Estado: ${deliverable.status || 'N/A'}`
         }));
+
+        const selectedId = await select({
+            message: 'Seleccione un entregable de la lista:',
+            options: choices
+        });
 
         return isCancel(selectedId) ? null : selectedId;
     }
 
-// Menu principal del modo Freelancer
-
-async MainMenu() {
-    while(true) {
-        // Ruta de navegacion (breadcrumbs)
-        UI.displayHeader('> Modo Freelanccer > Menu Principal');
-
-        const option = await select({
-            message: 'Seleccione una opcion de gestion:',
-            options: [
-                { value: 'clientes', label: 'Gestion de Clientes' },
-                { value: 'proposal', label: 'Gestion de Propuestas' },
-                { value: 'projects', label: 'Gestion de Proyectos'},
-                { value: 'deliverables', label: 'Gestion de Entregables' },
-                { value: 'finances', label: 'Gestion Financiera' },
-                { value: 'exit', label: 'Salir al Menu Principal' }
-            ]
-        });
-
-        if (isCancel(option) || option === 'exit') break;
-
-        switch (option) {
-            case 'clients': await this.clientsSubMenu(); break;
-            case 'proposals': await this.proposalsSubmenu(); break;
-            case 'projects': await this.projectsSubMenu(); break;
-            case 'deliverables': await this.deliverablesSubMenu(); break;
-            case 'finances': await this.financesSubMenu(); break;
-        }
-    }
-}
-
-// Submodulo: Gestion de clientes
-
-async clientsSubMenu() {
-    while(true) {
-        UI.displayHeader('> Modo Freelancer > Gestion de Clientes');
-
-        const action = await select({
-            message: 'Operaciones de Clientes:',
-            options: [
-                { value: 'list', label: 'Listar Clientes' },
-                { value: 'create', label: 'Crear nuevo cliente' },
-                { value: 'back', label: 'Volver' }
-            ]
-        });
-
-        if (isCancel(action) || action === 'back') break;
-
-        if (action === 'list') await this.listClients();
-        if (action === 'create') await this.createClient();
-    }
-}
-
-async listClients() {
-    UI.displayHeader('> Modo Freelancer > Gestion de Clientes > Listar Clientes');
-    const clients = await this.clientsCollection.find().toArray();
-
-    if (!clients.length) {
-        this.renderEmptyStateBox('clientes', 'Utiliza la opcion "Crear nuevo ccliente" para comenzar. ');
-    } else {
-        const headers = ['ID', 'Nombre', 'Email', 'Telefono'];
-        const rows = clients.map(c => [
-            c._id.toString(),
-            c.name || 'N/A',
-            c.email || 'N/A',
-            c.phone || 'N/A'
-        ]);
-        UI.renderTable(headers, rows);
-    }
-
-    await text({ message: "Presione ENTER para continuar.."});
-}
-
-async createClient() {
-    UI.displayHeader('> Modo Freelancer > Gestion de clientes > Crear nuevo cliente');
-
-    const name = await text({
-        message: 'Nombre del Cliente:',
-        validate: val => val.trim().length === 0 ? 'El nombre es requerido' : undefined
-    });
-    if (isCancel(name)) return;
-
-    const email = await text({
-        message: 'Correo Electronico:',
-        validate: val => !validator.isEmail(val) ? 'Ingrese un email valido' : undefined
-    });
-    if (isCanccel(email)) return;
-
-    const phone = await text({ message: 'Telefono (Opcional):'});
-    if (isCancel(phone)) return;
-
-    const spinner = UI.createSpinner('Guardando cliente en base de datos...').start();
-    await this.clientsCollection.insertOne({
-        name,
-        email,
-        phone: phone || 'N/A',
-        createdAT: new Date()
-    });
-    spinner.suceeed(chalk.green(`${UI.symbols.success} Cliente registrado con exito.`));
-
-    await text({ message: "Presion ENTER para continuar..."});
-}
-
-// Submodulo: Gestion de Proyectos
-
-async projectsSubmenu() {
-    while (true) {
-        UI.displayHeader('> Modo Freelancer > Gestion de proyectos');
-        
-        const action = await select({
-            message: 'Opreraciones de proyectos:',
-            options: [
-                { value: 'list', label: 'Listar Proyectos'},
-                { value: 'update_progress', label: 'Actualizar avance de Proyecto' },
-                { value: 'back', label: 'volver' }
-            ]
-        });
-
-        if(isCancel(acction) || action === 'back') break;
-
-        if (action === 'list') await this.listProjects();
-        if (action === 'update_progress') await this.updateProjectProgress();
-    }
-}
-
-async listProjects() {
-    UI.displayHeader('> Modo Freelancer > Gestion de Proyectos > Listar proyectos');
-    const projects = await this.projectsCollection.find().toArray();
-
-    if (!projects.length) {
-        this.renderEmptyStateBox('proyectos', 'Utiliza la opcion de registro de proyectos para vinculuar uno nuevo.');
-    } else {
-        const headers = ['ID Proyecto', 'Nombre', 'Estado', 'Progreso de Avance'];
-        const rows = projects.map(pr => [
-            pr._id.toString(),
-            pr.name || 'Sin titulo',
-            
-        ]);
-        UI.renderTable(headers, rows);
-    }
-
-    await text({ message: 'Presione ENTER para continuar...'});
-}
-
-async updateProjectProgress() {
-    UI.displayHeader('> Modo Freelancer > Gestion de proyectos > Actualizar Avance');
-
-    const projectId = await this.selectProyectInteractive();
-    if(!proyectId) return;
-
-    const newProgress = await text({
-        message: 'Ingrese el nuevo porcentaje de avance (0 - 100):',
-        validate: val => {
-            if (isNaN(numb) || num < 0 || num > 100) return 'Ingrese un numero valido entre 0 y 100';
-        }
-    });
-    spinner.succed(chalk.green(`${UI.symbols.success} Avance de proyecto actualizado correctamente.`));
-
-    await text({ message: 'Presione ENTER para continuar...'});
-}
-
-// Submodulo: Gestion de entregables (Operaciones Atomicas / ACID)
-
-async deliverablesSubMenu() {
-    while (true) {
-        UI.displayHeader('> Modo Freelancer > Gestion de entregables');
-
-        const action = await select({
-            message: 'Operaciones de Entregables:',
-            options: [
-                { value: 'delete_acid', label: 'Eliminar Entregable'},
-                { value: 'back', label: 'Volver' }
-            ]
-        });
-
-        if (isCancel(action) || action === 'back') break;
-
-        if (action === 'delete_acid') await this.deleteDeliverableWithTransaction();
-    }
-}
-
-async deliverablesSubMenu() {
+    async show() {
         while (true) {
-            UI.displayHeader('> Modo Freelancer > Gestion de Entregables');
+            UI.displayHeader('> Modo Freelancer > Menú Principal');
+
+            const option = await select({
+                message: 'Seleccione una opción de gestión:',
+                options: [
+                    { value: 'clients', label: 'Gestión de Clientes' },
+                    { value: 'proposals', label: 'Gestión de Propuestas' },
+                    { value: 'projects', label: 'Gestión de Proyectos' },
+                    { value: 'deliverables', label: 'Gestión de Entregables' },
+                    { value: 'finances', label: 'Gestión Financiera' },
+                    { value: 'exit', label: 'Salir al Menú Principal' }
+                ]
+            });
+
+            if (isCancel(option) || option === 'exit') break;
+
+            switch (option) {
+                case 'clients':
+                    await this.clientsSubMenu();
+                    break;
+                case 'proposals':
+                    await this.proposalsSubmenu();
+                    break;
+                case 'projects':
+                    await this.projectsSubmenu();
+                    break;
+                case 'deliverables':
+                    await this.deliverablesSubMenu();
+                    break;
+                case 'finances':
+                    await this.financesSubMenu();
+                    break;
+            }
+        }
+    }
+
+    async MainMenu() {
+        await this.show();
+    }
+
+    async proposalsSubmenu() {
+        while (true) {
+            UI.displayHeader('> Modo Freelancer > Gestión de Propuestas');
+
+            const action = await select({
+                message: 'Operaciones de Propuestas:',
+                options: [
+                    { value: 'list', label: 'Listar Propuestas' },
+                    { value: 'back', label: 'Volver' }
+                ]
+            });
+
+            if (isCancel(action) || action === 'back') break;
+
+            if (action === 'list') await this.listProposals();
+        }
+    }
+
+    async listProposals() {
+        UI.displayHeader('> Modo Freelancer > Gestión de Propuestas > Listar');
+        const proposals = await this.proposalsCollection.find().toArray();
+
+        if (!proposals.length) {
+            this.renderEmptyStateBox('propuestas', 'No existen propuestas registradas.');
+        } else {
+            const rows = proposals.map(proposal => [
+                proposal._id.toString(),
+                proposal.title || 'Sin título',
+                proposal.clientName || 'Cliente no indicado',
+                proposal.status || 'pendiente',
+                proposal.price ? `$${proposal.price}` : '$0'
+            ]);
+
+            UI.renderTable(['ID', 'Título', 'Cliente', 'Estado', 'Precio'], rows);
+        }
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async clientsSubMenu() {
+        while (true) {
+            UI.displayHeader('> Modo Freelancer > Gestión de Clientes');
+
+            const action = await select({
+                message: 'Operaciones de Clientes:',
+                options: [
+                    { value: 'list', label: 'Listar Clientes' },
+                    { value: 'create', label: 'Crear nuevo cliente' },
+                    { value: 'back', label: 'Volver' }
+                ]
+            });
+
+            if (isCancel(action) || action === 'back') break;
+
+            if (action === 'list') await this.listClients();
+            if (action === 'create') await this.createClient();
+        }
+    }
+
+    async listClients() {
+        UI.displayHeader('> Modo Freelancer > Gestión de Clientes > Listar');
+        const clients = await this.clientsCollection.find().toArray();
+
+        if (!clients.length) {
+            this.renderEmptyStateBox('clientes', 'Utiliza la opción "Crear nuevo cliente" para comenzar.');
+        } else {
+            const rows = clients.map(client => [
+                client._id.toString(),
+                client.name || 'Sin nombre',
+                client.email || 'Sin email',
+                client.phone || 'N/A'
+            ]);
+            UI.renderTable(['ID', 'Nombre', 'Email', 'Teléfono'], rows);
+        }
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async createClient() {
+        UI.displayHeader('> Modo Freelancer > Gestión de Clientes > Crear nuevo cliente');
+
+        const name = await text({
+            message: 'Nombre del cliente:',
+            validate: value => value.trim().length === 0 ? 'El nombre es requerido' : undefined
+        });
+        if (isCancel(name)) return;
+
+        const email = await text({
+            message: 'Correo electrónico:',
+            validate: value => !validator.isEmail(value) ? 'Ingrese un email válido' : undefined
+        });
+        if (isCancel(email)) return;
+
+        const phone = await text({ message: 'Teléfono (opcional):' });
+        if (isCancel(phone)) return;
+
+        const spinner = UI.createSpinner('Guardando cliente en base de datos...').start();
+        await this.clientsCollection.insertOne({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            phone: phone.trim() || 'N/A',
+            createdAt: new Date()
+        });
+        spinner.succeed(chalk.green(`${UI.symbols.success} Cliente registrado con éxito.`));
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async projectsSubmenu() {
+        while (true) {
+            UI.displayHeader('> Modo Freelancer > Gestión de Proyectos');
+
+            const action = await select({
+                message: 'Operaciones de proyectos:',
+                options: [
+                    { value: 'list', label: 'Listar Proyectos' },
+                    { value: 'update_progress', label: 'Actualizar avance de Proyecto' },
+                    { value: 'back', label: 'Volver' }
+                ]
+            });
+
+            if (isCancel(action) || action === 'back') break;
+
+            if (action === 'list') await this.listProjects();
+            if (action === 'update_progress') await this.updateProjectProgress();
+        }
+    }
+
+    async listProjects() {
+        UI.displayHeader('> Modo Freelancer > Gestión de Proyectos > Listar');
+        const projects = await this.projectsCollection.find().toArray();
+
+        if (!projects.length) {
+            this.renderEmptyStateBox('proyectos', 'Utiliza la opción de registro de proyectos para vincular uno nuevo.');
+        } else {
+            const rows = projects.map(project => [
+                project._id.toString(),
+                project.name || 'Sin título',
+                project.status || 'activo',
+                this.renderInlineProgressBar(project.progress || 0)
+            ]);
+            UI.renderTable(['ID Proyecto', 'Nombre', 'Estado', 'Progreso'], rows);
+        }
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async updateProjectProgress() {
+        UI.displayHeader('> Modo Freelancer > Gestión de proyectos > Actualizar Avance');
+
+        const projectId = await this.selectProjectInteractive();
+        if (!projectId) return;
+
+        const value = await text({
+            message: 'Ingrese el nuevo porcentaje de avance (0 - 100):',
+            validate: input => {
+                const num = Number(input);
+                if (Number.isNaN(num) || num < 0 || num > 100) return 'Ingrese un número válido entre 0 y 100';
+                return undefined;
+            }
+        });
+        if (isCancel(value)) return;
+
+        const spinner = UI.createSpinner('Actualizando avance del proyecto...').start();
+        await this.projectsCollection.updateOne(
+            { _id: new ObjectId(projectId) },
+            { $set: { progress: Number(value), status: Number(value) >= 100 ? 'finalizado' : 'activo' } }
+        );
+        spinner.succeed(chalk.green(`${UI.symbols.success} Avance de proyecto actualizado correctamente.`));
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async deliverablesSubMenu() {
+        while (true) {
+            UI.displayHeader('> Modo Freelancer > Gestión de Entregables');
 
             const action = await select({
                 message: 'Operaciones de Entregables:',
                 options: [
-                    { value: 'delete_acid', label: 'Eliminar Entregable con Transaccion ACID' },
+                    { value: 'delete_acid', label: 'Eliminar Entregable con Transacción ACID' },
                     { value: 'back', label: 'Volver' }
                 ]
             });
@@ -343,14 +391,14 @@ async deliverablesSubMenu() {
         }
     }
 
-async deleteDeliverableWithTransaction() {
-    UI.displayHeader('> Modo Freelancer > Gestion de Entregables > Eliminacion Atomica ACID');
+    async deleteDeliverableWithTransaction() {
+        UI.displayHeader('> Modo Freelancer > Gestión de Entregables > Eliminación Atómica ACID');
 
-    const deliverableId = await this.selectDeliverableInteractive();
-    if (!deliverableId) return;
+        const deliverableId = await this.selectDeliverableInteractive();
+        if (!deliverableId) return;
 
-    const confirmDelete = await confirm({
-        message: `¿Está seguro de ejecutar la eliminación atómica del entregable ID #${deliverableId}?`
+        const confirmDelete = await confirm({
+            message: `¿Está seguro de ejecutar la eliminación atómica del entregable ID #${deliverableId}?`
         });
         if (!confirmDelete || isCancel(confirmDelete)) return;
 
@@ -360,29 +408,27 @@ async deleteDeliverableWithTransaction() {
         let statusText = '';
         let reasonText = '';
         let isSuccess = false;
-
         const spinner = UI.createSpinner('Ejecutando sesión de transacción atómica ACID...').start();
 
-    try {
-        session.startTransaction();
+        try {
+            session.startTransaction();
 
-        const deleteResult = await this.deliverablesCollection.deleteOne(
-            { _id: new ObjectId(deliverableId) },
-            { session }
-        );
+            const deleteResult = await this.deliverablesCollection.deleteOne(
+                { _id: new ObjectId(deliverableId) },
+                { session }
+            );
 
-        if (deleteResult.deletedCount === 1) {
-            await session.commitTransaction();
-            isSuccess = true;
-            statusText = chalk.green('[ COMMIT / ELIMINACION EXITOSA ]');
-            reasonText = 'Entregable y referencias desvinculadas correctamente';
-            spinner.succeed(chalk.green(`${UI.symbols.success} Transacción atómica completada.`));
+            if (deleteResult.deletedCount === 1) {
+                await session.commitTransaction();
+                isSuccess = true;
+                statusText = chalk.green('[ COMMIT / ELIMINACIÓN EXITOSA ]');
+                reasonText = 'Entregable y referencias desvinculadas correctamente';
+                spinner.succeed(chalk.green(`${UI.symbols.success} Transacción atómica completada.`));
             } else {
                 await session.abortTransaction();
-                isSuccess = false;
                 statusText = chalk.red('[ ABORTED / ROLLBACK EJECUTADO ]');
                 reasonText = 'Entregable no encontrado o ya desvinculado';
-                spinner.fail(chalk.yellow(`${UI.symbols.warning} Transacción abortada. Aplicando Rollback.`));
+                spinner.fail(chalk.yellow(`${UI.symbols.warning} Transacción abortada. Aplicando rollback.`));
             }
         } catch (error) {
             await session.abortTransaction();
@@ -394,33 +440,30 @@ async deleteDeliverableWithTransaction() {
             await session.endSession();
         }
 
-// Ticket visual de transaccion impreso con Boxen
-const ticketContent = [
-    chalk.bold.cyan('RESULTADO DE OPERACION (TRANSACTION SESION)'),
-    '-'.repeat(58),
-    `Status:        ${statusText}`,
-    `Operaciones: Eliminacion de Entregable #${deliverableId.substring(0, 10)}...`,
-    `Razon:         ${reasonText}`,
-    `Integridad:    ${isSuccess ? chalk.green('[ BASE DE DATOS ACTUALIZADA ]') : chalk.yellow('[ BASE DE DATOS PROTEGIDA SIN CAMBIOS ]')}`
-].join('\n');
+        const ticketContent = [
+            chalk.bold.cyan('RESULTADO DE OPERACIÓN (TRANSACTION SESSION)'),
+            '-'.repeat(58),
+            `Status:        ${statusText}`,
+            `Operaciones:   Eliminación de Entregable #${deliverableId.substring(0, 10)}...`,
+            `Razón:         ${reasonText}`,
+            `Integridad:    ${isSuccess ? chalk.green('[ BASE DE DATOS ACTUALIZADA ]') : chalk.yellow('[ BASE DE DATOS PROTEGIDA SIN CAMBIOS ]')}`
+        ].join('\n');
 
-console.log(
-    boxen(ticketContent, {
-        padding: 1,
-        margin: { top: 1. bottom: 1 },
-        boderStyle: 'round',
-        boderColor: isSuccess ? 'green' : 'red'
-    })
-);
+        console.log(
+            boxen(ticketContent, {
+                padding: 1,
+                margin: { top: 1, bottom: 1 },
+                borderStyle: 'round',
+                borderColor: isSuccess ? 'green' : 'red'
+            })
+        );
 
-await text({ message: 'Presion ENTER para continuar...'});
-}
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
 
-// Submodulo: Gestion Financiera
-
-async financesSubMenu() {
+    async financesSubMenu() {
         while (true) {
-            UI.displayHeader('> Modo Freelancer > Gestion Financiera');
+            UI.displayHeader('> Modo Freelancer > Gestión Financiera');
 
             const action = await select({
                 message: 'Operaciones Financieras:',
@@ -431,13 +474,12 @@ async financesSubMenu() {
             });
 
             if (isCancel(action) || action === 'back') break;
-
             if (action === 'balance') await this.calculateBalanceByClient();
         }
     }
 
     async calculateBalanceByClient() {
-        UI.displayHeader('> Modo Freelancer > Gestion Financiera > Balance Financiero');
+        UI.displayHeader('> Modo Freelancer > Gestión Financiera > Balance Financiero');
 
         const clientId = await this.selectClientInteractive();
         if (!clientId) return;
@@ -450,20 +492,19 @@ async financesSubMenu() {
         let totalIncome = 0;
         let totalExpense = 0;
 
-        transactions.forEach(t => {
-            const amount = Number(t.amount) || 0;
-            if (t.type === 'ingreso') totalIncome += amount;
-            if (t.type === 'egreso') totalExpense += amount;
+        transactions.forEach(transaction => {
+            const amount = Number(transaction.amount) || 0;
+            if (transaction.type === 'ingreso') totalIncome += amount;
+            if (transaction.type === 'egreso') totalExpense += amount;
         });
 
         const netBalance = totalIncome - totalExpense;
         spinner.stop();
 
-        // Tarjeta resumen formateada con Boxen
         const formattedIncome = chalk.green(`+$${totalIncome.toFixed(2)}`);
         const formattedExpense = chalk.red(`-$${totalExpense.toFixed(2)}`);
-        const formattedBalance = netBalance >= 0 
-            ? chalk.bold.green(`+$${netBalance.toFixed(2)}`) 
+        const formattedBalance = netBalance >= 0
+            ? chalk.bold.green(`+$${netBalance.toFixed(2)}`)
             : chalk.bold.red(`-$${Math.abs(netBalance).toFixed(2)}`);
 
         const cardContent = [
@@ -489,3 +530,4 @@ async financesSubMenu() {
 
         await text({ message: 'Presione ENTER para continuar...' });
     }
+}
