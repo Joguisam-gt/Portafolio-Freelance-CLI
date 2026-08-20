@@ -1,18 +1,29 @@
-import Database from '../config/db.js';
+import BaseRepository from './BaseRepository.js';
 import { generateNextId } from '../utils/idGenerator.js';
 
-export default class FinanceRepository {
+/**
+ * Repositorio para transacciones contables, ingresos y egresos.
+ * @extends BaseRepository
+ */
+export default class FinanceRepository extends BaseRepository {
+  constructor() {
+    super('finances'); // Apunta a la colección 'finances'
+  }
+
+  /**
+   * Registra un nuevo movimiento financiero.
+   * @param {Object} data - Datos del movimiento contable.
+   * @returns {Promise<import('mongodb').InsertOneResult>}
+   * @throws {Error} Si el código de referencia ya existe.
+   */
   async addMovement(data) {
     try {
-      const db = Database.getDb();
-      const col = db.collection('finances');
+      const referenceCode = data.referenceCode || data.codigoReferencia || await generateNextId(this.collection, 'SPF');
 
-      const referenceCode = data.referenceCode || data.codigoReferencia || await generateNextId(col, 'SPF');
-
-      // Validacion de unicidad de codigo de referencia
-      const existe = await col.findOne({ referenceCode });
+      // Validación de unicidad para el código de referencia
+      const existe = await this.collection.findOne({ referenceCode });
       if (existe) {
-        throw new Error(`El codigo de referencia '${referenceCode}' ya existe.`);
+        throw new Error(`El código de referencia '${referenceCode}' ya existe.`);
       }
 
       const movimiento = {
@@ -26,18 +37,20 @@ export default class FinanceRepository {
         createdAt: new Date()
       };
 
-      console.log("Guardando movimiento financiero...");
-      return await col.insertOne(movimiento);
+      return await this.collection.insertOne(movimiento);
     } catch (error) {
-      console.log("Error al registrar movimiento:", error.message);
+      console.error("Error al registrar movimiento:", error.message);
       throw error;
     }
   }
 
+  /**
+   * Calcula el balance neto acumulado (Ingresos - Egresos) de un cliente.
+   * @param {string|import('mongodb').ObjectId} clientId - ID del cliente.
+   * @returns {Promise<number>} Valor numérico del balance neto resultante.
+   */
   async getBalanceByClient(clientId) {
     try {
-      const db = Database.getDb();
-
       const pipeline = [
         { $match: { clientId: clientId } },
         {
@@ -63,31 +76,34 @@ export default class FinanceRepository {
         }
       ];
 
-      const result = await db.collection('finances').aggregate(pipeline).toArray();
+      const result = await this.collection.aggregate(pipeline).toArray();
       return result.length > 0 ? result[0].balanceNeto : 0;
     } catch (error) {
-      console.log("Error al calcular balance del cliente:", error.message);
+      console.error("Error al calcular balance del cliente:", error.message);
       return 0;
     }
   }
 
+  /**
+   * Procesa un pago utilizando una transacción atómica con ROLLBACK de MongoDB.
+   * @param {Object} paymentData - Información del pago a procesar.
+   * @returns {Promise<boolean>} Estado de éxito de la transacción.
+   */
   async processPaymentWithTransaction(paymentData) {
-    const session = Database.startSession();
-    const db = Database.getDb();
-    const col = db.collection('finances');
+    const session = this.startSession();
     let exito = false;
 
     try {
       await session.withTransaction(async () => {
-        const referenceCode = paymentData.referenceCode || await generateNextId(col, 'SPF');
+        const referenceCode = paymentData.referenceCode || await generateNextId(this.collection, 'SPF');
 
-        const pagoExistente = await col.findOne(
+        const pagoExistente = await this.collection.findOne(
           { referenceCode },
           { session }
         );
 
         if (pagoExistente) {
-          throw new Error(`El codigo de referencia '${referenceCode}' ya esta registrado.`);
+          throw new Error(`El código de referencia '${referenceCode}' ya está registrado.`);
         }
 
         const nuevoPago = {
@@ -101,11 +117,11 @@ export default class FinanceRepository {
           createdAt: new Date()
         };
 
-        await col.insertOne(nuevoPago, { session });
+        await this.collection.insertOne(nuevoPago, { session });
         exito = true;
       });
     } catch (error) {
-      console.log("Error en la transaccion de pago:", error.message);
+      console.error("Error en la transacción de pago:", error.message);
       exito = false;
     } finally {
       await session.endSession();

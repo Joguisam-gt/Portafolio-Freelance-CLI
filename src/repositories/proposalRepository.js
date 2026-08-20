@@ -1,26 +1,36 @@
 import { ObjectId } from 'mongodb';
-import Database from '../config/db.js';
+import BaseRepository from './BaseRepository.js';
 
-export class ProposalRepository {
-    get db() {
-        return Database.getDb();
+/**
+ * Repositorio encargado de gestionar cotizaciones y su conversión a proyectos.
+ * @extends BaseRepository
+ */
+export default class ProposalRepository extends BaseRepository {
+    constructor() {
+        super('proposals'); // La colección base es 'proposals'
     }
 
-    get proposalsCollection() {
-        return this.db.collection('proposals');
-    }
-
-    get projectsCollection() {
+    /**
+     * Acceso encapsulado a la colección secundaria de proyectos.
+     * @private
+     * @returns {import('mongodb').Collection}
+     */
+    get #projectsCollection() {
         return this.db.collection('projects');
     }
 
     /**
-     * Crea una nueva propuesta garantizando los tipos de datos correctos
-     * para la validación de esquema en MongoDB.
+     * Crea una nueva propuesta formateando correctamente las llaves foráneas.
+     * @param {Object} params
+     * @param {string|ObjectId} params.clientId - ID del cliente.
+     * @param {string} params.title - Título.
+     * @param {string} params.description - Descripción.
+     * @param {number|string} params.price - Importe cotizado.
+     * @returns {Promise<{success: boolean, insertedId: ObjectId}>}
      */
     async createProposal({ clientId, title, description, price }) {
         try {
-            // Si el ID es un ObjectId de 24 caracteres hex se convierte, si es un ID personalizado ("C-001") se mantiene como string
+            // Valida si el clientId es un ObjectId BSON de 24 caracteres hex o un string personalizado
             const isBsonObjectId = typeof clientId === 'string' && ObjectId.isValid(clientId) && clientId.length === 24;
             const formattedClientId = isBsonObjectId ? new ObjectId(clientId) : String(clientId);
 
@@ -28,23 +38,26 @@ export class ProposalRepository {
                 clientId: formattedClientId,
                 title: String(title).trim(),
                 description: String(description).trim(),
-                price: Number(parseFloat(price)), // Número flotante
+                price: Number(parseFloat(price)),
                 status: 'pendiente',
                 createdAt: new Date()
             };
 
-            const result = await this.proposalsCollection.insertOne(newProposal);
+            const result = await this.collection.insertOne(newProposal);
             return { success: true, insertedId: result.insertedId };
         } catch (error) {
+            console.error("Error al crear propuesta:", error.message);
             throw error;
         }
     }
 
     /**
-     * Transacción Atómica con Rollback: Acepta una propuesta y crea automáticamente el proyecto.
+     * Transacción atómica con Rollback: Acepta una propuesta y crea automáticamente el proyecto derivado.
+     * @param {string|ObjectId} proposalId - ID de la propuesta.
+     * @returns {Promise<boolean>} Devuelve true si la transacción fue exitosa.
      */
     async acceptProposal(proposalId) {
-        const session = Database.startSession();
+        const session = this.startSession();
 
         try {
             let result = false;
@@ -53,7 +66,7 @@ export class ProposalRepository {
                 const isBsonObjectId = typeof proposalId === 'string' && ObjectId.isValid(proposalId) && proposalId.length === 24;
                 const targetId = isBsonObjectId ? new ObjectId(proposalId) : proposalId;
 
-                const proposal = await this.proposalsCollection.findOne(
+                const proposal = await this.collection.findOne(
                     { _id: targetId },
                     { session }
                 );
@@ -66,10 +79,9 @@ export class ProposalRepository {
                     throw new Error('La propuesta ya fue aceptada previamente.');
                 }
 
-                // proposalRepository.js
-                const updateResult = await this.proposalsCollection.updateOne(
+                const updateResult = await this.collection.updateOne(
                     { _id: targetId },
-                    { $set: { status: 'aceptada' } }, // Evitar updatedAt si el esquema de proposals no lo declara
+                    { $set: { status: 'aceptada' } },
                     { session }
                 );
 
@@ -88,7 +100,8 @@ export class ProposalRepository {
                     createdAt: new Date()
                 };
 
-                await this.projectsCollection.insertOne(newProject, { session });
+                // Inserción en la colección secundaria de proyectos
+                await this.#projectsCollection.insertOne(newProject, { session });
                 result = true;
             });
 
@@ -101,5 +114,3 @@ export class ProposalRepository {
         }
     }
 }
-
-export default ProposalRepository;
