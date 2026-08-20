@@ -1,45 +1,83 @@
+/**
+ * Servidor de capa de negocio para la gestión e interacción con los clientes.
+ */
 export default class ClientService {
+  #clientRepo;
+  #ClientModel;
 
-  constructor(clientRepository, ClientModel) {
-    this.clientRepo = clientRepository;
-    this.ClientModel = ClientModel;
+  /**
+   * Inicializa el servicio de clientes inyectando sus dependencias.
+   * @param {Object} clientRepository - Instancia del repositorio de clientes.
+   * @param {Function} [ClientModel=null] - Constructor/Clase del modelo de dominio de Cliente.
+   */
+  constructor(clientRepository, ClientModel = null) {
+    if (!clientRepository) {
+      throw new Error("ClientRepository es requerido para inicializar ClientService.");
+    }
+    this.#clientRepo = clientRepository;
+    this.#ClientModel = ClientModel;
   }
 
-  //Autentica a un cliente validando sus credenciales de acceso.
+  /**
+   * Imprime trazas de ejecución en la capa de servicios.
+   * @private
+   * @param {string} message - Mensaje informativo.
+   */
+  #log(message) {
+    console.log(`[ClientService]: ${message}`);
+  }
+
+  /**
+   * Autentica a un cliente validando sus credenciales de acceso.
+   * @param {string} email - Correo electrónico del cliente.
+   * @param {string} password - Contraseña enviada.
+   * @returns {Promise<Object|boolean>} Documento del cliente si es exitoso o false si falla.
+   */
   async authenticateClient(email, password) {
-    console.log("Buscando el cliente para iniciar sesión...");
+    this.#log("Buscando el cliente para iniciar sesión...");
     
-    // Búsqueda directa por credenciales en el repositorio
-    const clienteEncontrado = await this.clientRepo.findByCredentials(email, password);
+    // Búsqueda directa por credenciales a través del repositorio
+    const clienteEncontrado = await this.#clientRepo.findByCredentials(email, password);
 
     if (!clienteEncontrado) {
-      console.log("Credenciales inválidas o el cliente no existe.");
+      this.#log("Credenciales inválidas o el cliente no existe.");
       return false;
     }
 
-    console.log("Sesión iniciada con éxito.");
+    this.#log("Sesión iniciada con éxito.");
     return clienteEncontrado;
   }
 
-  //Registra un nuevo cliente verificando previamente que el correo no esté duplicado.
+  /**
+   * Registra un nuevo cliente verificando previamente la no duplicidad del correo electrónico.
+   * @param {Object} clientData - Datos del cliente a registrar.
+   * @param {string} clientData.name - Nombre completo del cliente.
+   * @param {string} clientData.email - Correo electrónico único.
+   * @param {string} [clientData.password] - Contraseña.
+   * @param {string} [clientData.phone] - Teléfono.
+   * @returns {Promise<Object>} Resultado de la creación persistida en la base de datos.
+   * @throws {Error} Si el correo electrónico ya se encuentra registrado.
+   */
   async registerClient(clientData) {
-    console.log("Validando disponibilidad del correo electrónico...");
+    this.#log("Validando disponibilidad del correo electrónico...");
     
-    // Verificación de duplicados antes de instanciar el modelo
-    const listaClientes = await this.clientRepo.findAll();
+    // Verificación de duplicados antes de instanciar la entidad
+    const listaClientes = await this.#clientRepo.findAll();
     const existeCorreo = listaClientes.some(c => c.email === clientData.email);
 
     if (existeCorreo) {
-      console.log("Error: El correo electrónico ya se encuentra registrado.");
-      return false;
+      this.#log("Error: El correo electrónico ya se encuentra registrado.");
+      throw new Error("El correo electrónico ya se encuentra registrado.");
     }
 
-    // Instanciación del modelo de dominio si se proporciona la clase
-    const nuevoCliente = this.ClientModel 
-      ? new this.ClientModel(clientData.name, clientData.email, clientData.password, clientData.phone)
-      : clientData;
+    // Instanciación del modelo de dominio según las reglas de negocio de la clase
+    let nuevoCliente;
+    if (this.#ClientModel) {
+      nuevoCliente = new this.#ClientModel(clientData);
+    } else {
+      nuevoCliente = clientData;
+    }
 
-    const resultado = await this.clientRepo.create(nuevoCliente);
-    return resultado;
+    return await this.#clientRepo.create(nuevoCliente);
   }
 }

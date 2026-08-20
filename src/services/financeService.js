@@ -1,33 +1,66 @@
+/**
+ * Capa de servicio encargada de las transacciones financieras y balances contables.
+ */
 export default class FinanceService {
-  constructor(financeRepository, projectRepository) {
-    this.financeRepo = financeRepository;
-    this.projectRepo = projectRepository;
+  #financeRepo;
+  #projectRepo;
+
+  /**
+   * Construye la capa de servicio financiero inyectando sus repositorios.
+   * @param {Object} financeRepository - Repositorio de la entidad contable/financiera.
+   * @param {Object} [projectRepository=null] - Repositorio opcional de proyectos.
+   */
+  constructor(financeRepository, projectRepository = null) {
+    if (!financeRepository) {
+      throw new Error("FinanceRepository es requerido para inicializar FinanceService.");
+    }
+    this.#financeRepo = financeRepository;
+    this.#projectRepo = projectRepository;
   }
 
-  //Procesa un pago transaccional ACID asegurando que no existan códigos de referencia duplicados.
+  /**
+   * Traza mensajes internos del servicio.
+   * @private
+   * @param {string} message 
+   */
+  #log(message) {
+    console.log(`[FinanceService]: ${message}`);
+  }
+
+  /**
+   * Procesa un pago transaccional ACID asegurando la unicidad del código de referencia.
+   * @param {Object} paymentData - Datos de pago a procesar.
+   * @param {number} [paymentData.amount] - Monto.
+   * @param {number} [paymentData.monto] - Monto alternativo.
+   * @returns {Promise<boolean>} Estado final del procesamiento.
+   */
   async processSecurePayment(paymentData) {
-    console.log("Iniciando transacción financiera segura...");
+    this.#log("Iniciando transacción financiera segura...");
     
-    // Normalización del campo 'amount' en lugar de 'monto' para cumplir con el esquema BSON
+    // Normalización del campo 'amount' en lugar de 'monto' para cumplir con BSON
     const datosNormalizados = {
       ...paymentData,
       amount: paymentData.amount || paymentData.monto
     };
 
-    const pagoExitoso = await this.financeRepo.processPaymentWithTransaction(datosNormalizados);
+    const pagoExitoso = await this.#financeRepo.processPaymentWithTransaction(datosNormalizados);
 
     if (pagoExitoso) {
-      console.log("Pago registrado exitosamente mediante transacción ACID.");
+      this.#log("Pago registrado exitosamente mediante transacción ACID.");
       return true;
     } else {
-      console.log("El pago falló o la referencia ya fue procesada anteriormente.");
+      this.#log("El pago falló o la referencia ya fue procesada anteriormente.");
       return false;
     }
   }
 
-  //Calcula el balance financiero acumulado de un cliente (Ingresos - Egresos).
+  /**
+   * Obtiene el balance contable acumulado (Ingresos - Egresos) de un cliente.
+   * @param {string|Object} clientId - Identificador del cliente a consultar.
+   * @returns {Promise<number>} Balance neto acumulado.
+   */
   async getClientFinancialBalance(clientId) {
-    console.log("Calculando el balance general del cliente...");
-    return await this.financeRepo.getBalanceByClient(clientId);
+    this.#log("Calculando el balance general del cliente...");
+    return await this.#financeRepo.getBalanceByClient(clientId);
   }
 }
