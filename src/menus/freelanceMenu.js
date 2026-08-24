@@ -197,7 +197,141 @@ async mainMenu() {
         }
 }
 
-// SUBMÓDULO: GESTIÓN DE CLIENTES
+    // SUBMÓDULO: GESTIÓN DE CLIENTES
+
+    async clientsSubMenu() {
+        while (true) {
+            UI.displayHeader('> Modo Freelancer > Gestion de Clientes');
+
+            const action = await select({
+                message: 'Operaciones de Clientes:',
+                options: [
+                    { value: 'list', label: 'Listar Clientes' },
+                    { value: 'create', label: 'Crear Nuevo Cliente' },
+                    { value: 'update', label: 'Actualizar Cliente' },
+                    { value: 'delete', label: 'Eliminar Cliente' },
+                    { value: 'back', label: 'Volver' }
+                ]
+            });
+
+            if (isCancel(action) || action === 'back') break;
+
+            if (action === 'list') await this.listClients();
+            if (action === 'create') await this.createClient();
+            if (action === 'update') await this.updateClient();
+            if (action === 'delete') await this.deleteClient();
+        }
+    }
+
+    async listClients() {
+        UI.displayHeader('> Modo Freelancer > Gestion de Clientes > Listar Clientes');
+        const clients = await this.clientsCollection.find().toArray();
+
+        if (!clients.length) {
+            this.renderEmptyStateBox('clientes', 'Utiliza la opción "Crear Nuevo Cliente" para comenzar.');
+        } else {
+            const headers = ['ID', 'Nombre', 'Email', 'Teléfono'];
+            const rows = clients.map(c => [
+                c._id.toString(),
+                c.name || 'N/A',
+                c.email || 'N/A',
+                c.phone || 'N/A'
+            ]);
+            UI.renderTable(headers, rows);
+        }
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async createClient() {
+        UI.displayHeader('> Modo Freelancer > Gestion de Clientes > Crear Nuevo Cliente');
+
+        const name = await text({
+            message: 'Nombre del Cliente:',
+            validate: val => (!val || val.trim().length === 0) ? 'El nombre es requerido' : undefined
+        });
+        if (isCancel(name)) return;
+
+        const email = await text({
+            message: 'Correo Electrónico:',
+            validate: val => (!val || !validator.isEmail(val)) ? 'Ingrese un email válido' : undefined
+        });
+        if (isCancel(email)) return;
+
+        const phone = await text({ message: 'Teléfono (Opcional):' });
+        if (isCancel(phone)) return;
+
+        const spinner = UI.createSpinner('Guardando cliente en base de datos...').start();
+        await this.clientsCollection.insertOne({
+            name: name.trim(),
+            email: email.trim(),
+            phone: phone?.trim() || 'N/A',
+            createdAt: new Date()
+        });
+        spinner.succeed(chalk.green(`${UI.symbols.success} Cliente registrado con éxito.`));
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async updateClient() {
+        UI.displayHeader('> Modo Freelancer > Gestion de Clientes > Actualizar Cliente');
+
+        const clientId = await this.selectClientInteractive();
+        if (!clientId) return;
+
+        const name = await text({ message: 'Nuevo Nombre del Cliente (Dejar en blanco para mantener actual):' });
+        if (isCancel(name)) return;
+
+        const email = await text({
+            message: 'Nuevo Correo Electrónico (Dejar en blanco para mantener actual):',
+            validate: val => (val && val.trim() !== '' && !validator.isEmail(val)) ? 'Ingrese un email válido' : undefined
+        });
+        if (isCancel(email)) return;
+
+        const phone = await text({ message: 'Nuevo Teléfono (Dejar en blanco para mantener actual):' });
+        if (isCancel(phone)) return;
+
+        const updateData = {};
+        if (name && name.trim()) updateData.name = name.trim();
+        if (email && email.trim()) updateData.email = email.trim();
+        if (phone && phone.trim()) updateData.phone = phone.trim();
+
+        if (Object.keys(updateData).length === 0) {
+            await text({ message: 'No se realizaron cambios. Presione ENTER para continuar...' });
+            return;
+        }
+
+        updateData.updatedAt = new Date();
+
+        const spinner = UI.createSpinner('Actualizando información del cliente...').start();
+        await this.clientsCollection.updateOne(
+            { _id: new ObjectId(clientId) },
+            { $set: updateData }
+        );
+        spinner.succeed(chalk.green(`${UI.symbols.success} Cliente actualizado con éxito.`));
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+    async deleteClient() {
+        UI.displayHeader('> Modo Freelancer > Gestion de Clientes > Eliminar Cliente');
+
+        const clientId = await this.selectClientInteractive();
+        if (!clientId) return;
+
+        const confirmDelete = await confirm({
+            message: '¿Está seguro de que desea eliminar este cliente?'
+        });
+        if (!confirmDelete || isCancel(confirmDelete)) return;
+
+        const spinner = UI.createSpinner('Eliminando cliente de la base de datos...').start();
+        await this.clientsCollection.deleteOne({ _id: new ObjectId(clientId) });
+        spinner.succeed(chalk.green(`${UI.symbols.success} Cliente eliminado con éxito.`));
+
+        await text({ message: 'Presione ENTER para continuar...' });
+    }
+
+// SUBMODULO: GESTION DE CONTRATOS
 
 async contractsSubMenu() {
     while (true) {
@@ -541,6 +675,7 @@ async projectsSubMenu() {
                 { value: 'update', label: 'Actualizar Proyecto / Estado' },
                 { value: 'progress', label: 'Registrar Avances' },
                 { value: 'delete', label: 'Eliminar Proyecto' },
+                { value: 'history', label: 'Ver Historial de Cambios de Estado' },
                 { value: 'back', label: 'Volver' }
             ]
         });
@@ -552,6 +687,7 @@ async projectsSubMenu() {
         if (action === 'update') await this.updateProject();
         if (action === 'progress') await this.updateProjectProgress();
         if (action === 'delete') await this.deleteProject();
+        if (action === 'history') await this.showStatusHistory();
     }
 }
 
@@ -772,6 +908,151 @@ async deleteProject() {
     await text({ message: 'Presione ENTER para continuar...' });
 }
 
+async showStatusHistory() {
+    UI.displayHeader('> Modo Freelancer > Gestion de Proyectos > Historial de Cambios de Estado');
+
+    const projectId = await this.selectProjectInteractive();
+    if (!projectId) return;
+
+    const project = await this.projectsCollection.findOne({ _id: new ObjectId(projectId) });
+    if (!project) return;
+
+    const history = this.projectStatusHistoryCollection 
+        ? await this.projectStatusHistoryCollection.find({ projectId: new ObjectId(projectId) }).sort({ changedAt: -1 }).toArray()
+        : [];
+
+    if (!history.length) {
+        this.renderEmptyStateBox('historial', `No hay registro de cambios de estado para "${project.name}".`);
+        await text({ message: 'Presione ENTER para continuar...' });
+        return;
+    }
+
+    const headers = ['Proyecto', 'Estado Anterior', 'Nuevo Estado', 'Fecha y Hora'];
+
+    const rows = history.map(item => [
+        project.name || 'Sin nombre',
+        item.previousStatus ? this.getBadge('projects', item.previousStatus) : 'Creación Inicial',
+        this.getBadge('projects', item.newStatus),
+        item.changedAt ? new Date(item.changedAt).toLocaleString() : 'N/A'
+    ]);
+
+    UI.renderTable(headers, rows);
+    await text({ message: 'Presione ENTER para continuar...' });
+}
+
+//historial
+async showStatusHistory() {
+    UI.displayHeader('> Modo Freelancer > Gestion de Proyectos > Historial de Cambios de Entregables');
+
+    // 1 Seleccionar el proyecto
+    const projectId = await this.selectProjectInteractive();
+    if (!projectId) return;
+
+    const project = await this.projectsCollection.findOne({ _id: new ObjectId(projectId) });
+    if (!project) return;
+
+    // 2 Obtener los entregables asociados al proyecto seleccionado
+    const deliverables = await this.deliverablesCollection
+        .find({ projectId: new ObjectId(projectId) })
+        .toArray();
+
+    if (!deliverables.length) {
+        this.renderEmptyStateBox('entregables', `El proyecto "${project.name}" no tiene entregables registrados.`);
+        await text({ message: 'Presione ENTER para continuar...' });
+        return;
+    }
+
+    // 3 Seleccionar el entregable para consultar
+    const deliverableId = await select({
+        message: 'Seleccione el entregable para consultar su historial de cambios:',
+        options: deliverables.map(d => ({
+            value: d._id.toString(),
+            label: `${d.title || 'Entregable sin título'} (Estado actual: ${d.status || 'pendiente'})`
+        }))
+    });
+
+    if (isCancel(deliverableId)) return;
+
+    const deliverable = deliverables.find(d => d._id.toString() === deliverableId);
+
+    // 4 Verificar si el entregable registra transiciones
+    if (!deliverable || !deliverable.statusHistory || deliverable.statusHistory.length === 0) {
+        this.renderEmptyStateBox('historial', `El entregable "${deliverable?.title || 'Seleccionado'}" no registra cambios de estado aún.`);
+        await text({ message: 'Presione ENTER para continuar...' });
+        return;
+    }
+
+    // 5 Presentar el historial formateado
+    console.log(chalk.cyan(`\nHistorial de Estados para el entregable: "${deliverable.title}"\n`));
+
+    const headers = ['Estado Anterior', 'Nuevo Estado', 'Fecha y Hora'];
+
+    const rows = deliverable.statusHistory.map(item => [
+        item.previousState ? this.getBadge('deliverables', item.previousState) : 'Estado Inicial',
+        this.getBadge('deliverables', item.newState),
+        item.date ? new Date(item.date).toLocaleString() : 'N/A'
+    ]);
+
+    UI.renderTable(headers, rows);
+    await text({ message: 'Presione ENTER para continuar...' });
+}
+
+
+async showStatusHistory() {
+    UI.displayHeader('> Modo Freelancer > Gestion de Proyectos > Historial de Cambios de Entregables');
+
+    // 1. Seleccionar proyecto
+    const projectId = await this.selectProjectInteractive();
+    if (!projectId) return;
+
+    const project = await this.projectsCollection.findOne({ _id: new ObjectId(projectId) });
+    if (!project) return;
+
+    // 2. Obtener entregables vinculados
+    const deliverables = await this.deliverablesCollection
+        .find({ projectId: new ObjectId(projectId) })
+        .toArray();
+
+    if (!deliverables.length) {
+        this.renderEmptyStateBox('entregables', `El proyecto "${project.name}" no tiene entregables registrados.`);
+        await text({ message: 'Presione ENTER para continuar...' });
+        return;
+    }
+
+    // 3. Seleccionar entregable para consultar
+    const deliverableId = await select({
+        message: 'Seleccione el entregable para consultar su historial de cambios:',
+        options: deliverables.map(d => ({
+            value: d._id.toString(),
+            label: `${d.title || 'Entregable sin título'} (Estado actual: ${d.status || 'pendiente'})`
+        }))
+    });
+
+    if (isCancel(deliverableId)) return;
+
+    const deliverable = deliverables.find(d => d._id.toString() === deliverableId);
+
+    // 4. Validar existencia del historial
+    if (!deliverable || !deliverable.statusHistory || deliverable.statusHistory.length === 0) {
+        this.renderEmptyStateBox('historial', `El entregable "${deliverable?.title || 'Seleccionado'}" aún no tiene transiciones registradas.`);
+        await text({ message: 'Presione ENTER para continuar...' });
+        return;
+    }
+
+    // 5. Mostrar tabla con historial
+    console.log(chalk.cyan(`\nHistorial de Estados del Entregable: "${deliverable.title}"\n`));
+
+    const headers = ['Estado Anterior', 'Nuevo Estado', 'Fecha y Hora'];
+
+    const rows = deliverable.statusHistory.map(entry => [
+        entry.previousState ? this.getBadge('deliverables', entry.previousState) : 'Estado Inicial',
+        this.getBadge('deliverables', entry.newState),
+        entry.date ? new Date(entry.date).toLocaleString() : 'N/A'
+    ]);
+
+    UI.renderTable(headers, rows);
+    await text({ message: 'Presione ENTER para continuar...' });
+}
 // Submodulo: Gestion de contratos
 
 async listContracts() {
@@ -786,6 +1067,8 @@ async listContracts() {
 
     const projects = await this.projectsCollection.find().toArray();
     const projectMap = new Map(projects.map(p => [p._id.toString(), p.name]));
+
+
 
     // Definición de las cabeceras de la tabla
     const headers = ['ID', 'Título', 'Proyecto', 'Valor Total', 'Inicio', 'Fin', 'Estado'];
