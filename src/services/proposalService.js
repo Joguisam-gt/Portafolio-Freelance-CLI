@@ -1,45 +1,34 @@
-/**
- * @file proposalService.js
- * @description Capa de servicio encargada de las propuestas comerciales y su conversión en proyectos activos.
- */
-
+// Capa de servicio para la gestion de propuestas comerciales y su conversion en proyectos.
 export default class ProposalService {
-  /**
-   * @param {Object} proposalRepository - Repositorio de propuestas.
-   * @param {Object} projectRepository - Repositorio de proyectos.
-   * @param {Object} clientRepository - Repositorio de clientes.
-   */
-  constructor(proposalRepository, projectRepository, clientRepository) {
-    this.proposalRepo = proposalRepository;
-    this.projectRepo = projectRepository;
-    this.clientRepo = clientRepository;
-  }
 
-  //Crea una propuesta comercial verificando que el cliente asignado exista.
-  async createProposal(data) {
-    console.log("Verificando existencia del cliente...");
-    const clientes = await this.clientRepo.findAll();
-    const clienteExiste = clientes.some(c => c._id.toString() === data.clientId.toString());
-
-    if (!clienteExiste) {
-      console.log("Error: El cliente especificado no existe en la base de datos.");
-      return false;
+    // Inicializa el servicio con los repositorios de propuestas, proyectos y clientes.
+    constructor(proposalRepository, projectRepository, clientRepository) {
+        this.proposalRepo = proposalRepository;
+        this.projectRepo = projectRepository;
+        this.clientRepo = clientRepository;
     }
 
-    return await this.proposalRepo.create(data);
-  }
+    // Crea una propuesta verificando que el cliente asignado exista por consulta directa.
+    async createProposal(data) {
+        // Verifica la existencia del cliente por ID directo (evita cargar toda la coleccion)
+        const clienteExistente = await this.clientRepo.findById(data.clientId.toString());
 
-  //Acepta una propuesta comercial.
-  async acceptProposal(proposalId) {
-    console.log("Aceptando propuesta y convirtiéndola en proyecto activo vía transacción ACID...");
-    const exito = await this.proposalRepo.acceptProposal(proposalId);
+        if (!clienteExistente) {
+            return { success: false, message: 'El cliente especificado no existe en la base de datos.' };
+        }
 
-    if (exito) {
-      console.log("Propuesta aceptada y proyecto creado automáticamente con éxito.");
-      return true;
-    } else {
-      console.log("Fallo al aceptar la propuesta.");
-      return false;
+        const resultado = await this.proposalRepo.createProposal(data);
+        return { success: true, data: resultado };
     }
-  }
+
+    // Acepta una propuesta y la convierte automaticamente en proyecto activo via transaccion ACID.
+    async acceptProposal(proposalId) {
+        const exito = await this.proposalRepo.acceptProposal(proposalId);
+
+        if (exito) {
+            return { success: true, message: 'Propuesta aceptada y proyecto creado automaticamente.' };
+        }
+
+        return { success: false, message: 'Fallo al aceptar la propuesta.' };
+    }
 }

@@ -163,7 +163,7 @@ export class ClientMenu {
         const newClientId = await generateNextId(this.clientsCollection, 'C');
 
         const newClient = new Client({
-            id: newClientId,
+            _id: newClientId,
             name: name.trim(),
             email: email.trim().toLowerCase(),
             password: pass,
@@ -171,7 +171,8 @@ export class ClientMenu {
             createdAt: new Date()
         });
 
-        await this.clientsCollection.insertOne(newClient);
+        // Se llama toDocument() para serializar la instancia antes de insertar en MongoDB
+        await this.clientsCollection.insertOne(newClient.toDocument());
         spinner.succeed(chalk.green(`Cliente registrado con exito con ID: ${newClientId}. Ahora puede iniciar sesion.`));
         await text({ message: 'Presione ENTER para continuar...' });
     }
@@ -230,7 +231,7 @@ export class ClientMenu {
 
             if (pendingProposals > 0 || pendingDeliverables > 0 || pendingProjects > 0) {
                 const bannerLines = [
-                    chalk.bold.black.bgYellow(' ⚠️  ACCIONES PENDIENTES DE REVISIÓN '),
+                    chalk.bold.black.bgYellow('[ ACCIONES PENDIENTES DE REVISION ]'),
                     '---------------------------------------------------'
                 ];
 
@@ -360,7 +361,7 @@ export class ClientMenu {
             });
 
             if (!propuestaExistente) {
-                spinner.fail(chalk.red('[✖] No se encontró la propuesta seleccionada.'));
+                spinner.fail(chalk.red('[ERROR] No se encontró la propuesta seleccionada.'));
                 await text({ message: 'Presione ENTER para continuar...' });
                 return;
             }
@@ -439,9 +440,9 @@ export class ClientMenu {
                         }, { session });
                     });
 
-                    spinner.succeed(chalk.green('[✔] Propuesta aprobada exitosamente.'));
+                    spinner.succeed(chalk.green('[OK] Propuesta aprobada exitosamente.'));
                     const cardInfo = [
-                        chalk.bold.green('[✔] SE HAN CREADO PROYECTO Y CONTRATO AUTOMATICO'),
+                        chalk.bold.green('[OK] SE HAN CREADO PROYECTO Y CONTRATO AUTOMATICO'),
                         '--------------------------------------------------',
                         `Propuesta ID: ${actualId}`,
                         `Contrato ID:  ${newContractId}`,
@@ -452,7 +453,7 @@ export class ClientMenu {
                     console.log(boxen(cardInfo, { padding: 1, margin: 1, borderStyle: 'round', borderColor: 'green' }));
 
                 } catch (err) {
-                    spinner.fail(chalk.red(`[✖] Error en la transacción: ${err.message}`));
+                    spinner.fail(chalk.red(`[ERROR] Error en la transacción: ${err.message}`));
                 } finally {
                     await session.endSession();
                 }
@@ -479,10 +480,10 @@ export class ClientMenu {
                     createdAt: new Date()
                 });
 
-                spinner.succeed(chalk.green('[✔] Propuesta rechazada y motivo registrado correctamente.'));
+                spinner.succeed(chalk.green('[OK] Propuesta rechazada y motivo registrado correctamente.'));
             }
         } catch (e) {
-            console.log(chalk.red(`[✖] Error al procesar la operacion: ${e.message}`));
+            console.log(chalk.red(`[ERROR] Error al procesar la operacion: ${e.message}`));
         }
 
         await text({ message: 'Presione ENTER para continuar...' });

@@ -140,35 +140,35 @@ export class FreelanceMenu {
 
             proposals.forEach(p => {
                 if (p.status === 'aceptada') {
-                    notifications.push(chalk.green(`[✔ ACEPTADA] Propuesta [${p._id}] "${p.title}" fue aceptada.`));
+                    notifications.push(chalk.green(`[ACEPTADA] Propuesta [${p._id}] "${p.title}" fue aceptada.`));
                 } else if (p.status === 'rechazada') {
-                    notifications.push(chalk.red(`[✖ RECHAZADA] Propuesta [${p._id}] "${p.title}". Motivo: "${p.rejectionReason || 'No especificado'}"`));
+                    notifications.push(chalk.red(`[RECHAZADA] Propuesta [${p._id}] "${p.title}". Motivo: "${p.rejectionReason || 'No especificado'}"`));
                 }
             });
 
             deliverables.forEach(d => {
                 if (d.status === 'aprobado') {
-                    notifications.push(chalk.green(`[✔ APROBADO] Entregable [${d._id}] "${d.title}" fue aprobado por el cliente.`));
+                    notifications.push(chalk.green(`[APROBADO] Entregable [${d._id}] "${d.title}" fue aprobado por el cliente.`));
                 } else if (d.status === 'rechazado') {
-                    notifications.push(chalk.red(`[✖ RECHAZADO] Entregable [${d._id}] "${d.title}". Motivo: "${d.rejectionReason || 'Sin motivo registrado'}"`));
+                    notifications.push(chalk.red(`[RECHAZADO] Entregable [${d._id}] "${d.title}". Motivo: "${d.rejectionReason || 'Sin motivo registrado'}"`));
                 }
             });
 
             projects.forEach(prj => {
                 if (prj.status === 'completado') {
-                    notifications.push(chalk.blue(`[✔ PROYECTO CERRADO] Proyecto [${prj._id}] "${prj.name}" fue aprobado final.`));
+                    notifications.push(chalk.blue(`[PROYECTO CERRADO] Proyecto [${prj._id}] "${prj.name}" fue aprobado final.`));
                 } else if (prj.status === 'rechazado') {
-                    notifications.push(chalk.red(`[✖ RECHAZADO] Proyecto [${prj._id}] "${prj.name}". Motivo: "${prj.rejectionReason || 'Sin motivo'}"`));
+                    notifications.push(chalk.red(`[RECHAZADO] Proyecto [${prj._id}] "${prj.name}". Motivo: "${prj.rejectionReason || 'Sin motivo'}"`));
                 }
             });
 
             payments.forEach(pay => {
-                notifications.push(chalk.cyan(`[💰 PAGO RECIBIDO] $${parseFloat(pay.amount || 0).toFixed(2)} USD (Ref: ${pay.reference || pay.referenceCode || 'N/A'})`));
+                notifications.push(chalk.cyan(`[PAGO RECIBIDO] $${parseFloat(pay.amount || 0).toFixed(2)} USD (Ref: ${pay.reference || pay.referenceCode || 'N/A'})`));
             });
 
             if (notifications.length > 0) {
                 const cardContent = [
-                    chalk.bold.cyan(' 🔔 CENTRO DE NOTIFICACIONES FREELANCER '),
+                    chalk.bold.cyan('[ CENTRO DE NOTIFICACIONES FREELANCER ]'),
                     '------------------------------------------------------------',
                     ...notifications.slice(-8)
                 ].join('\n');
@@ -259,7 +259,7 @@ export class FreelanceMenu {
             const newClientId = await generateNextId(this.clientsCollection, 'C');
 
             const newClient = new Client({
-                id: newClientId,
+                _id: newClientId,
                 name: name.trim(),
                 email: email.trim().toLowerCase(),
                 password: pass,
@@ -267,7 +267,8 @@ export class FreelanceMenu {
                 createdAt: new Date()
             });
 
-            await this.clientsCollection.insertOne(newClient);
+            // Se llama toDocument() para serializar la instancia antes de insertar en MongoDB
+            await this.clientsCollection.insertOne(newClient.toDocument());
             spinner.succeed(chalk.green(`Cliente registrado con exito con ID: ${newClientId}`));
         } catch (e) {
             spinner.fail(chalk.red(`Error al registrar cliente: ${e.message}`));
@@ -1062,9 +1063,9 @@ export class FreelanceMenu {
         const durationOption = await select({
             message: 'Seleccione el tiempo de entrega / fecha límite:',
             options: [
-                { value: '1_week', label: '📅 1 Semana (7 días)' },
-                { value: '1_month', label: '📅 1 Mes (30 días)' },
-                { value: 'custom', label: '✍️ Ingresar fecha manualmente (YYYY-MM-DD)' }
+                { value: '1_week', label: '1 Semana (7 días)' },
+                { value: '1_month', label: '1 Mes (30 días)' },
+                { value: 'custom', label: 'Ingresar fecha manualmente (YYYY-MM-DD)' }
             ]
         });
         if (isCancel(durationOption)) return;
@@ -1240,8 +1241,8 @@ export class FreelanceMenu {
         const type = await select({
             message: 'Seleccione el tipo de transacción:',
             options: [
-                { value: 'ingreso', label: '💰 Ingreso (Abono / Pago de cliente)' },
-                { value: 'egreso', label: '💸 Egreso (Gasto operativo / servicio / insumo)' }
+                { value: 'ingreso', label: 'Ingreso (Abono / Pago de cliente)' },
+                { value: 'egreso', label: 'Egreso (Gasto operativo / servicio / insumo)' }
             ]
         });
         if (isCancel(type)) return;
@@ -1300,7 +1301,7 @@ export class FreelanceMenu {
             spinner.succeed(color(`Transacción de ${type.toUpperCase()} registrada con exito.`));
 
             console.log(boxen([
-                chalk.bold(type === 'ingreso' ? '💰 INGRESO REGISTRADO' : '💸 EGRESO REGISTRADO'),
+                chalk.bold(type === 'ingreso' ? 'INGRESO REGISTRADO' : 'EGRESO REGISTRADO'),
                 '--------------------------------------------------',
                 `ID / Ref:     ${autoRefId}`,
                 `Proyecto ID:  ${projectId}`,

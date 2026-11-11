@@ -1,7 +1,7 @@
 {
   "name": "portafolio-freelance-cli",
-  "version": "0.0.1",
-  "description": "Gestion de proyectos CLI",
+  "version": "1.0.0",
+  "description": "Sistema CLI para gestion de proyectos freelance: clientes, propuestas, contratos y finanzas.",
   "homepage": "https://github.com/Joguisam-gt/Portafolio-Freelance-CLI#readme",
   "bugs": {
     "url": "https://github.com/Joguisam-gt/Portafolio-Freelance-CLI/issues"
@@ -14,8 +14,12 @@
   "author": "JoseRodriguez PabloNavas",
   "type": "module",
   "main": "index.js",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "dev": "node --watch index.js"
   },
   "dependencies": {
     "@clack/prompts": "^1.7.0",
@@ -23,12 +27,12 @@
     "chalk": "^6.0.0",
     "cli-progress": "^3.12.0",
     "cli-table3": "^0.6.5",
-    "commander": "^14.0.3",
     "dayjs": "^1.11.21",
     "dotenv": "^17.4.2",
     "figlet": "^1.11.4",
     "figures": "^6.1.0",
     "gradient-string": "^3.0.0",
+    "log-symbols": "^7.0.0",
     "mongodb": "^7.5.0",
     "ora": "^9.4.1",
     "validator": "^13.15.35"

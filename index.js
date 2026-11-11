@@ -57,7 +57,7 @@ async function initializeApp() {
 
     // Detiene la animación de la barra de progreso
     progressBar.stop();
-    console.log(chalk.green('\n✔ Inicialización completada exitosamente.\n'));
+    console.log(chalk.green('[OK] Inicializacion completada exitosamente.\n'));
     
     // Pausa breve antes de renderizar el menú interactivo principal
     await new Promise(resolve => setTimeout(resolve, 600));
@@ -76,7 +76,7 @@ async function main() {
         await mainMenu.start();
     } catch (error) {
         // Captura y muestra cualquier falla crítica durante la inicialización
-        console.error(chalk.red('\n✖ Error crítico durante el arranque:'), error.message);
+        console.error(chalk.red('[ERROR] Error critico durante el arranque:'), error.message);
     } finally {
         // Desconexión segura de MongoDB al finalizar o ante un error no controlado
         await Database.disconnect();

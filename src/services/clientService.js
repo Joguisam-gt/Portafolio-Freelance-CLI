@@ -1,45 +1,43 @@
+// Capa de servicio para la gestion de clientes.
 export default class ClientService {
 
-  constructor(clientRepository, ClientModel) {
-    this.clientRepo = clientRepository;
-    this.ClientModel = ClientModel;
-  }
-
-  //Autentica a un cliente validando sus credenciales de acceso.
-  async authenticateClient(email, password) {
-    console.log("Buscando el cliente para iniciar sesión...");
-    
-    // Búsqueda directa por credenciales en el repositorio
-    const clienteEncontrado = await this.clientRepo.findByCredentials(email, password);
-
-    if (!clienteEncontrado) {
-      console.log("Credenciales inválidas o el cliente no existe.");
-      return false;
+    // Inicializa el servicio con el repositorio y el modelo de dominio.
+    constructor(clientRepository, ClientModel) {
+        this.clientRepo = clientRepository;
+        this.ClientModel = ClientModel;
     }
 
-    console.log("Sesión iniciada con éxito.");
-    return clienteEncontrado;
-  }
+    // Autentica a un cliente validando sus credenciales de acceso.
+    async authenticateClient(email, password) {
+        const clienteEncontrado = await this.clientRepo.findByCredentials(
+            email.toLowerCase().trim(),
+            password
+        );
 
-  //Registra un nuevo cliente verificando previamente que el correo no esté duplicado.
-  async registerClient(clientData) {
-    console.log("Validando disponibilidad del correo electrónico...");
-    
-    // Verificación de duplicados antes de instanciar el modelo
-    const listaClientes = await this.clientRepo.findAll();
-    const existeCorreo = listaClientes.some(c => c.email === clientData.email);
+        if (!clienteEncontrado) {
+            return { success: false, message: 'Credenciales invalidas o el cliente no existe.' };
+        }
 
-    if (existeCorreo) {
-      console.log("Error: El correo electrónico ya se encuentra registrado.");
-      return false;
+        return { success: true, data: clienteEncontrado };
     }
 
-    // Instanciación del modelo de dominio si se proporciona la clase
-    const nuevoCliente = this.ClientModel 
-      ? new this.ClientModel(clientData.name, clientData.email, clientData.password, clientData.phone)
-      : clientData;
+    // Registra un nuevo cliente verificando que el correo no este duplicado.
+    // Usa findByEmail en lugar de cargar todos los clientes para mayor eficiencia.
+    async registerClient(clientData) {
+        const emailNormalizado = clientData.email.toLowerCase().trim();
 
-    const resultado = await this.clientRepo.create(nuevoCliente);
-    return resultado;
-  }
+        // Verificacion de duplicado por consulta directa (O(1) con indice unico)
+        const clienteExistente = await this.clientRepo.findByEmail(emailNormalizado);
+        if (clienteExistente) {
+            return { success: false, message: 'El correo electronico ya se encuentra registrado.' };
+        }
+
+        // Instanciacion del modelo de dominio si se proporciona la clase
+        const nuevoCliente = this.ClientModel
+            ? new this.ClientModel({ ...clientData, email: emailNormalizado })
+            : { ...clientData, email: emailNormalizado };
+
+        const resultado = await this.clientRepo.create(nuevoCliente);
+        return { success: true, data: resultado };
+    }
 }

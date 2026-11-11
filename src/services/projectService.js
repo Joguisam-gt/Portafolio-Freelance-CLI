@@ -1,46 +1,48 @@
+// Capa de servicio para la gestion de proyectos y contratos vinculados.
 export default class ProjectService {
 
-  constructor(projectRepository, contractRepository = null) {
-    this.projectRepo = projectRepository;
-    this.contractRepo = contractRepository;
-  }
-
-  //Actualiza el porcentaje de avance validando que el valor no sea regresivo.
-  async updateProgress(projectId, newPercentage, note) {
-    console.log("Verificando el porcentaje de avance previo...");
-    const proyectoViejo = await this.projectRepo.findById(projectId);
-
-    if (!proyectoViejo) {
-      console.log("Proyecto no encontrado.");
-      return false;
+    // Inicializa el servicio con los repositorios de proyectos y contratos.
+    constructor(projectRepository, contractRepository = null) {
+        this.projectRepo = projectRepository;
+        this.contractRepo = contractRepository;
     }
 
-    // Alineado con la propiedad 'progress' definida en el esquema de la base de datos
-    const progresoActual = proyectoViejo.progress ?? proyectoViejo.porcentajeAvance ?? 0;
+    // Actualiza el porcentaje de avance validando que el valor no sea regresivo.
+    async updateProgress(projectId, newPercentage, note) {
+        const proyectoViejo = await this.projectRepo.findById(projectId);
 
-    if (newPercentage < progresoActual) {
-      console.log(`El nuevo porcentaje (${newPercentage}%) no puede ser menor al avance actual (${progresoActual}%).`);
-      return false;
+        if (!proyectoViejo) {
+            return { success: false, message: 'Proyecto no encontrado.' };
+        }
+
+        // Lee el campo 'progress' normalizado del documento de base de datos
+        const progresoActual = proyectoViejo.progress ?? 0;
+
+        if (newPercentage < progresoActual) {
+            return {
+                success: false,
+                message: `El nuevo porcentaje (${newPercentage}%) no puede ser menor al avance actual (${progresoActual}%).`
+            };
+        }
+
+        const resultado = await this.projectRepo.updateProgress(projectId, newPercentage, note);
+        return { success: true, data: resultado };
     }
 
-    return await this.projectRepo.updateProgress(projectId, newPercentage, note);
-  }
+    // Adjunta un contrato firmado a un proyecto existente.
+    async attachContract(projectId, contractData) {
+        if (!this.contractRepo) {
+            return { success: false, message: 'Repositorio de contratos no configurado.' };
+        }
 
-  //Adjunta un contrato firmado a un proyecto existente.
-  async attachContract(projectId, contractData) {
-    if (!this.contractRepo) {
-      console.log("Repositorio de contratos no configurado.");
-      return false;
+        // Crea el contrato y vincula su ID al proyecto
+        const contratoCreado = await this.contractRepo.create(contractData);
+
+        if (contratoCreado && contratoCreado._id) {
+            const resultado = await this.projectRepo.updateContractReference(projectId, contratoCreado._id);
+            return { success: true, data: resultado };
+        }
+
+        return { success: false, message: 'No se pudo crear o vincular el contrato.' };
     }
-
-    console.log("Creando el nuevo documento de contrato...");
-    const contratoCreado = await this.contractRepo.create(contractData);
-
-    if (contratoCreado && contratoCreado._id) {
-      console.log("Contrato creado. Vinculando ID de contrato al proyecto...");
-      return await this.projectRepo.updateContractReference(projectId, contratoCreado._id);
-    }
-    
-    return false;
-  }
 }
